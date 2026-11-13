@@ -3,7 +3,7 @@
 3. Strings (just to be familiar with them)
 4. Number theory - floor, ceil, modulo
 5. Basic time complexity
-Helpful topics:
+- Helpful topics:
 1. Number theory - divisors, factorization 
 2. STL
 3. Binary search
