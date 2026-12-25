@@ -127,7 +127,7 @@ alter table public.modules enable row level security;
 drop policy if exists "modules_select_published_or_admin" on public.modules;
 create policy "modules_select_published_or_admin"
   on public.modules for select
-  to authenticated
+  to anon, authenticated
   using (status = 'published' or public.is_admin());
 
 drop policy if exists "modules_admin_insert" on public.modules;
@@ -173,7 +173,7 @@ alter table public.lessons enable row level security;
 drop policy if exists "lessons_select_published_or_admin" on public.lessons;
 create policy "lessons_select_published_or_admin"
   on public.lessons for select
-  to authenticated
+  to anon, authenticated
   using (
     public.is_admin()
     or (

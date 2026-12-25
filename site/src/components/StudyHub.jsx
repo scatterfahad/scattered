@@ -6,6 +6,7 @@ import {
   Code2,
   ExternalLink,
   Link2,
+  LogIn,
   Save,
   Search,
   Shield,
@@ -30,7 +31,7 @@ function safeUrl(url) {
   }
 }
 
-export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
+export default function StudyHub({ user, isAdmin, onOpenAdmin, onRequireAuth }) {
   const [modules, setModules] = useState([]);
   const [lessons, setLessons] = useState([]);
   const [progressMap, setProgressMap] = useState({});
@@ -47,7 +48,7 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
     setLoading(true);
     setError('');
     try {
-      const [modRes, lesRes, progRes] = await Promise.all([
+      const queries = [
         supabase
           .from('modules')
           .select('*')
@@ -60,19 +61,24 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
           .eq('status', 'published')
           .order('order_index', { ascending: true })
           .order('created_at', { ascending: true }),
-        supabase.from('student_progress').select('*').eq('user_id', user.id),
-      ]);
+      ];
+
+      if (user) {
+        queries.push(supabase.from('student_progress').select('*').eq('user_id', user.id));
+      }
+
+      const [modRes, lesRes, progRes] = await Promise.all(queries);
 
       if (modRes.error) throw modRes.error;
       if (lesRes.error) throw lesRes.error;
-      if (progRes.error) throw progRes.error;
+      if (progRes?.error) throw progRes.error;
 
       const pubMods = modRes.data || [];
       const pubModIds = new Set(pubMods.map((m) => m.id));
       const pubLessons = (lesRes.data || []).filter((l) => pubModIds.has(l.module_id));
 
       const pMap = {};
-      (progRes.data || []).forEach((row) => {
+      (progRes?.data || []).forEach((row) => {
         pMap[row.lesson_id] = row;
       });
 
@@ -92,7 +98,7 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
 
   useEffect(() => {
     loadData();
-  }, [user.id]);
+  }, [user?.id]);
 
   const selectedLesson = useMemo(
     () => lessons.find((l) => l.id === selectedLessonId) || null,
@@ -104,7 +110,7 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
       setNoteDraft(progressMap[selectedLesson.id]?.personal_note || '');
       setSavedToast(false);
     }
-  }, [selectedLessonId]);
+  }, [selectedLessonId, user?.id]);
 
   const filteredLessons = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -130,6 +136,11 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
   const percent = lessons.length > 0 ? Math.round((completedCount / lessons.length) * 100) : 0;
 
   const toggleCompleted = async (lesson) => {
+    if (!user) {
+      onRequireAuth('Sign in or create a free student account to mark lessons completed and save your progress.');
+      return;
+    }
+
     const existing = progressMap[lesson.id];
     const nextCompleted = !existing?.completed;
     const nowIso = new Date().toISOString();
@@ -154,7 +165,12 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
   };
 
   const savePersonalNote = async () => {
+    if (!user) {
+      onRequireAuth('Sign in to save personal takeaways and mistake logs to your student account.');
+      return;
+    }
     if (!selectedLesson) return;
+
     setSavingNote(true);
     setSavedToast(false);
     const existing = progressMap[selectedLesson.id];
@@ -185,7 +201,7 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
   if (loading) {
     return (
       <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
-        Loading your approved curriculum...
+        Loading approved curriculum...
       </div>
     );
   }
@@ -206,18 +222,30 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
         </div>
         <h2 className="text-xl font-bold">No Approved Modules Yet</h2>
         <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-          Every topic, resource, and practice problem on this platform is curated carefully and published only after the instructor learns and approves it. Check back soon!
+          Every topic, resource, and practice problem on this platform is carefully curated and published only after the instructor learns and approves it. Check back soon!
         </p>
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
-          >
-            <Shield className="w-4 h-4" />
-            <span>Open Admin Content Studio</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
+            >
+              <Shield className="w-4 h-4" />
+              <span>Open Admin Content Studio</span>
+            </button>
+          )}
+          {!user && (
+            <button
+              type="button"
+              onClick={() => onRequireAuth('Sign in to your account to track progress or access the Admin Studio.')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Sign In</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -228,29 +256,52 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
 
   return (
     <div className="space-y-5">
-      {/* Progress Overview Banner */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="font-bold text-base sm:text-lg">Your Study Progress</h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Completed <strong className="text-slate-900 dark:text-white">{completedCount}</strong> of{' '}
-            <strong className="text-slate-900 dark:text-white">{lessons.length}</strong> approved items across{' '}
-            {modules.length} module{modules.length === 1 ? '' : 's'}.
-          </p>
-        </div>
-        <div className="sm:w-64 space-y-1.5">
-          <div className="flex justify-between text-xs font-semibold">
-            <span className="text-slate-500 dark:text-slate-400">Overall Completion</span>
-            <span className="text-indigo-600 dark:text-indigo-400">{percent}%</span>
+      {/* Top Banner: Logged-in Progress OR Guest Invite */}
+      {user ? (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-bold text-base sm:text-lg">Your Study Progress</h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+              Completed <strong className="text-slate-900 dark:text-white">{completedCount}</strong> of{' '}
+              <strong className="text-slate-900 dark:text-white">{lessons.length}</strong> approved items across{' '}
+              {modules.length} module{modules.length === 1 ? '' : 's'}.
+            </p>
           </div>
-          <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-              style={{ width: `${percent}%` }}
-            />
+          <div className="sm:w-64 space-y-1.5">
+            <div className="flex justify-between text-xs font-semibold">
+              <span className="text-slate-500 dark:text-slate-400">Overall Completion</span>
+              <span className="text-indigo-600 dark:text-indigo-400">{percent}%</span>
+            </div>
+            <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-indigo-600 transition-all duration-300"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-bold text-sm sm:text-base text-indigo-950 dark:text-indigo-100">
+              Browse all {lessons.length} approved lessons freely
+            </h2>
+            <p className="text-xs sm:text-sm text-indigo-800/80 dark:text-indigo-300/90">
+              Sign in whenever you want to save your completed problems, personal notes, and daily/weekly targets.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onRequireAuth('Sign in or create a student account to save your study progress.')
+            }
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>Sign In to Save Progress</span>
+          </button>
+        </div>
+      )}
 
       {/* Main Split View */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -273,7 +324,7 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
                 ['note', 'Notes'],
                 ['problem', 'Problems'],
                 ['resource', 'Resources'],
-                ['incomplete', 'Todo'],
+                ...(user ? [['incomplete', 'Todo']] : []),
               ].map(([key, label]) => (
                 <button
                   key={key}
@@ -305,7 +356,7 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
                       {mod.title}
                     </h3>
                     <span className="text-[11px] font-mono text-slate-400">
-                      {modDone}/{modAll.length}
+                      {user ? `${modDone}/${modAll.length}` : `${modAll.length} items`}
                     </span>
                   </div>
                   <div className="space-y-1">
@@ -400,7 +451,9 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
                     }`}
                   >
                     {selDone ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
-                    <span>{selDone ? 'Completed' : 'Mark Completed'}</span>
+                    <span>
+                      {user ? (selDone ? 'Completed' : 'Mark Completed') : 'Sign In to Mark Done'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -420,24 +473,42 @@ export default function StudyHub({ user, isAdmin, onOpenAdmin }) {
                     </span>
                   )}
                 </div>
-                <textarea
-                  rows={3}
-                  value={noteDraft}
-                  onChange={(e) => setNoteDraft(e.target.value)}
-                  placeholder="Write what you learned or any edge-case bug you fixed so you remember it in contests..."
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={savingNote}
-                    onClick={savePersonalNote}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{savingNote ? 'Saving...' : 'Save Note'}</span>
-                  </button>
-                </div>
+                {user ? (
+                  <>
+                    <textarea
+                      rows={3}
+                      value={noteDraft}
+                      onChange={(e) => setNoteDraft(e.target.value)}
+                      placeholder="Write what you learned or any edge-case bug you fixed so you remember it in contests..."
+                      className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={savingNote}
+                        onClick={savePersonalNote}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{savingNote ? 'Saving...' : 'Save Note'}</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
+                    <span>Want to save your own takeaway notes and track solved problems?</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onRequireAuth('Sign in to save personal notes on every lesson and problem.')
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      <span>Sign In</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </>
           ) : (
