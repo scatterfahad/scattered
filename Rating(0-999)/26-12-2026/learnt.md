@@ -45,14 +45,14 @@ long long good = 1LL * a * b; // SAFE! 1LL promotes to 64-bit first
 ### 3. Time & Space Complexity (60-Second Guide)
 
 - **Time = Loops (CPU):** No loop $\rightarrow O(1)$ · Single or separate loops $\rightarrow O(n)$ (`2n` drops constant) · `std::sort` $\rightarrow O(n \log n)$ · Nested loop $\rightarrow O(n^2)$ · With `t` test cases $\rightarrow O(t \cdot \text{work per test})$.
-- **Space = Storage (RAM):** Single variables $\rightarrow O(1)$ · `vector<int> a(n)` $\rightarrow O(n)$ *(even if looped over in $O(n^2)$!)* · 2D `n × n` grid $\rightarrow O(n^2)$.
+- **Space = Storage (RAM):** Single variables $\rightarrow O(1)$ · `vector<int> a(n)` $\rightarrow O(n)$ (even if looped over in $O(n^2)$!) · 2D `n × n` grid $\rightarrow O(n^2)$.
 - **Count (`N`) vs. Value (`a[i]`):** **`N`** controls Time/Space · **`a[i]`** controls Data Type (`int` vs `long long`). Raising `a[i]` to $10^{15}$ with $N = 10^5$ does **NOT** cause TLE — only requires `long long`!
 
-| Constraint on `N` | Max Safe Complexity (~$10^8$ ops/sec) |
+| Constraint on `N` | Max Safe Complexity (about $10^8$ ops/sec) |
 | --- | --- |
 | $N \le 100$ | $O(N^3)$ or $O(N^4)$ |
 | $N \le 3000$ | $O(N^2)$ ($3000^2 = 9 \times 10^6 < 10^8$) |
-| $N \le 10^5$ – $2 \times 10^5$ | $O(N)$ or $O(N \log N)$ *(never $O(N^2)$: $(10^5)^2 = 10^{10} \rightarrow$ TLE!)* |
+| $N \le 10^5$ – $2 \times 10^5$ | $O(N)$ or $O(N \log N)$ (never $O(N^2)$: $(10^5)^2 = 10^{10} \rightarrow$ TLE!) |
 | $N \le 10^9$ | $O(\log N)$ or $O(1)$ |
 
 ### 4. `std::vector<T>` Essentials
@@ -90,7 +90,7 @@ for (int &x : b) cin >> x;    // '&' reference modifies b[i] directly
 
 | # | Problem | Pattern | Complexity | Core Takeaway |
 | --- | --- | --- | --- | --- |
-| 1 | CF 1030A — In Search of an Easy Problem | Existence flag | $O(n)$ / $O(n)$ *(or $O(1)$)* | Verify boolean polarity (`found ? "HARD" : "EASY"`) |
+| 1 | CF 1030A — In Search of an Easy Problem | Existence flag | $O(n)$ / $O(n)$ (or $O(1)$) | Verify boolean polarity (`found ? "HARD" : "EASY"`) |
 | 2 | CF 1878A — How Much Does Daytona Cost? | Size-1 trick + scan | $O(t \cdot n)$ / $O(n)$ | Length-1 slice `[k]` proves existence $\iff$ `YES`; parenthesize `?:` |
 | 3 | CF 1829B — Blank Space | Longest streak | $O(t \cdot n)$ / $O(n)$ | Track `cur` & `best`; close `}` after input loop |
 | 4 | CF 1873B — Good Kid | `sort`  • min `+1` | $O(t \cdot n \log n)$ / $O(n)$ | `+1` smallest digit; `sort` is $O(n \log n)$; use `ll` for products |
@@ -99,8 +99,8 @@ for (int &x : b) cin >> x;    // '&' reference modifies b[i] directly
 ### 
 [CF1030A](https://codeforces.com/contest/1030/problem/A)
 1. CF 1030A — In Search of an Easy Problem
-- **Problem:** Given $n$ ($1 \le n \le 100$) opinions in $\{0, 1\}$, print `HARD` if any opinion is `1`, else `EASY`.
-- **Key Idea:** Linear scan with a `bool found` flag. *(Bonus: can run in $O(1)$ space by reading each value into a single `int x` without storing a vector.)*
+- **Problem:** Given $n$ ($1 \le n \le 100$) opinions in $\lbrace 0, 1 \rbrace$, print `HARD` if any opinion is `1`, else `EASY`.
+- **Key Idea:** Linear scan with a `bool found` flag. (Bonus: can run in $O(1)$ space by reading each value into a single `int x` without storing a vector.)
 - **Your AC Code** (`CF Solves/1_1030A.cpp`) — *Contest-ready tip: add Fast I/O & strict uppercase `"HARD\n"` / `"EASY\n"` for Toph/UTA.*
 
 ```cpp
@@ -288,4 +288,3 @@ int main(){
 </aside>
 
 ---
-
